@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>消了个消 🐑</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:linear-gradient(180deg,#1a8a3a 0%,#0f6b2a 100%);min-height:100vh;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;touch-action:manipulation}
+#app{width:100%;max-width:420px;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:0 6px}
+
+.header{width:100%;display:flex;justify-content:space-between;align-items:center;padding:10px 4px;color:#fff}
+.header .title{font-size:22px;font-weight:700;text-shadow:0 2px 4px rgba(0,0,0,.3);display:flex;align-items:center;gap:6px}
+.header .title .sheep{font-size:26px}
+.header .info{font-size:14px;background:rgba(255,255,255,.15);padding:5px 14px;border-radius:14px}
+
+.powerups{width:100%;display:flex;justify-content:center;gap:10px;padding:4px 0 6px}
+.powerup-btn{background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.3);border-radius:12px;padding:5px 12px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:58px}
+.powerup-btn:active{transform:scale(.92);background:rgba(255,255,255,.35)}
+.powerup-btn .icon{font-size:17px}
+.powerup-btn:disabled{opacity:.35;pointer-events:none}
+
+.board-wrapper{flex:1;display:flex;align-items:center;justify-content:center;width:100%}
+.board{position:relative;width:340px;height:400px;margin:0 auto}
+.tile{position:absolute;width:52px;height:52px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:26px;border:2.5px solid rgba(255,255,255,.5);background:linear-gradient(145deg,#fff8e1,#ffe082);box-shadow:0 3px 8px rgba(0,0,0,.25);will-change:transform;transition:transform .1s,opacity .15s}
+.tile.blocked{filter:brightness(.55) saturate(.4);border-color:rgba(0,0,0,.1);box-shadow:0 1px 3px rgba(0,0,0,.1);pointer-events:none}
+.tile.unblocked{border-color:#ffd700;box-shadow:0 3px 14px rgba(255,215,0,.4)}
+.tile.unblocked:active{transform:scale(.85);opacity:.7}
+
+.slot-bar{width:100%;max-width:380px;background:rgba(0,0,0,.35);border-radius:16px;padding:8px 10px;margin:2px 0 8px;backdrop-filter:blur(6px);border:2px solid rgba(255,255,255,.12)}
+.slot-container{display:flex;gap:5px;justify-content:center}
+.slot{width:42px;height:50px;background:rgba(255,255,255,.07);border-radius:8px;border:2px dashed rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:24px;transition:all .12s}
+.slot.filled{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3);border-style:solid}
+.slot.danger{animation:dangerPulse .5s ease infinite;border-color:#ff5252}
+@keyframes dangerPulse{0%,100%{box-shadow:0 0 0 transparent}50%{box-shadow:0 0 12px rgba(255,82,82,.6)}}
+
+.overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(5px)}
+.overlay.show{display:flex}
+.overlay-box{background:#fff;border-radius:24px;padding:28px 32px;text-align:center;max-width:300px;width:88%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.overlay-box .emoji{font-size:60px;margin-bottom:6px}
+.overlay-box h2{font-size:22px;margin:2px 0 6px;color:#333}
+.overlay-box p{color:#666;font-size:14px;margin-bottom:16px;line-height:1.5}
+.overlay-box .btn{background:linear-gradient(135deg,#43a047,#2e7d32);color:#fff;border:none;border-radius:14px;padding:10px 36px;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 4px 15px rgba(46,125,50,.4)}
+.overlay-box .btn:active{transform:scale(.95)}
+.overlay-box .btn.sec{background:#757575;box-shadow:0 4px 15px rgba(0,0,0,.2);margin-top:8px;font-size:13px;padding:8px 24px}
+
+@media(max-height:700px){.board{height:340px}.tile{width:46px;height:46px;font-size:22px}.header{padding:6px 4px}.header .title{font-size:18px}.powerup-btn{padding:4px 8px;min-width:50px;font-size:11px}.slot-bar{padding:6px 8px}.slot{width:38px;height:44px;font-size:20px}.overlay-box{padding:22px 24px}}
+@media(max-width:360px){.board{width:300px;height:340px}.tile{width:44px;height:44px;font-size:20px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="title"><span class="sheep">🐑</span> 消了个消</div>
+    <div class="info">剩余 <span id="remainCount">0</span></div>
+  </div>
+  <div class="powerups">
+    <button class="powerup-btn" id="btnUndo" onclick="game.undo()">
+      <span class="icon">↩️</span><span>撤回</span><span>×<span id="undoCount">3</span></span>
+    </button>
+    <button class="powerup-btn" id="btnRemove3" onclick="game.remove3()">
+      <span class="icon">📤</span><span>移出3</span><span>×<span id="remove3Count">1</span></span>
+    </button>
+    <button class="powerup-btn" id="btnShuffle" onclick="game.shuffle()">
+      <span class="icon">🔀</span><span>洗牌</span><span>×<span id="shuffleCount">1</span></span>
+    </button>
+  </div>
+  <div class="board-wrapper">
+    <div class="board" id="board"></div>
+  </div>
+  <div class="slot-bar" id="slotBar">
+    <div class="slot-container" id="slotContainer">
+      <div class="slot"></div><div class="slot"></div><div class="slot"></div>
+      <div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayWin">
+  <div class="overlay-box">
+    <div class="emoji">🎉</div>
+    <h2>恭喜通关！</h2>
+    <p id="winText">全部消除啦！</p>
+    <button class="btn" onclick="game.restart()">再来一局</button>
+  </div>
+</div>
+<div class="overlay" id="overlayLose">
+  <div class="overlay-box">
+    <div class="emoji">😵</div>
+    <h2>游戏结束</h2>
+    <p id="loseText">槽位满了！</p>
+    <button class="btn" onclick="game.restart()">再试一次</button>
+    <br>
+    <button class="btn sec" onclick="game.continueAd()">看视频复活 ➜</button>
+  </div>
+</div>
+
+<script>
+// ================================================================
+//  消了个消 v3 — 事件委托 + 同步消除
+// ================================================================
+
+const TILE_SIZE = 52;
+const SHIFT = { x: 15, y: 15 };
+const SLOT_MAX = 7;
+const TYPES = ['🍎','🍊','🍋','🍇','🍉','🍓','🍑','🍒','🥝','🍌','🫐','🌽'];
+
+// 三层布局 — 36格 = 12种×3个
+const LAYOUT = [
+  /* 层0(底) — 14个 */
+  [[0,0],[1,0],[2,0],[3,0],[0,1],[1,1],[2,1],[3,1],[4,1],[0,2],[1,2],[2,2],[3,2],[4,2]],
+  /* 层1(中) — 13个 */
+  [[1,0.5],[2,0.5],[3,0.5],[0,1.5],[1,1.5],[2,1.5],[3,1.5],[4,1.5],[1,2.5],[2,2.5],[3,2.5],[1,3.5],[3,3.5]],
+  /* 层2(顶) — 9个 */
+  [[1,1],[2,1],[3,1],[1,2],[2,2],[3,2],[1,3],[2,3],[3,3]],
+];
+// Total: 14+13+9 = 36 ✓
+
+// ================================================================
+
+class Game {
+  constructor() {
+    this.boardEl = document.getElementById('board');
+    this.slotEls = [...document.querySelectorAll('.slot')];
+    this.remainEl = document.getElementById('remainCount');
+    this.overlayWin = document.getElementById('overlayWin');
+    this.overlayLose = document.getElementById('overlayLose');
+    this.slotBar = document.getElementById('slotBar');
+    // Event delegation: 单个监听器处理所有方块点击
+    this.boardEl.addEventListener('click', (e) => this.onBoardClick(e));
+    this.init();
+  }
+
+  init() {
+    this.slots = [];
+    this.undoStack = [];
+    this.tiles = [];
+    this.undoN = 0;
+    this.remove3N = 0;
+    this.shuffleN = 0;
+    this.gameOver = false;
+    this.locked = false;
+    this.makeTiles();
+    this.render();
+    this.renderSlots();
+    this.updateUI();
+    this.overlayWin.classList.remove('show');
+    this.overlayLose.classList.remove('show');
+    this.slotBar.classList.remove('danger');
+  }
+
+  // ---- 生成方块 (12种 × 3 = 36) ----
+  makeTiles() {
+    const pool = [];
+    for (let i = 0; i < 12; i++)
+      for (let j = 0; j < 3; j++) pool.push(TYPES[i]);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.random() * (i + 1) | 0;
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    let idx = 0;
+    for (let L = 0; L < 3; L++)
+      for (const [cx, cy] of LAYOUT[L])
+        this.tiles.push({ id: `t${L}_${cx}_${cy}`, type: pool[idx++],
+          layer: L, gx: cx, gy: cy, removed: false });
+  }
+
+  // ---- 坐标 / 碰撞 ----
+  pos(t) {
+    const bw = this.boardEl.offsetWidth || 340;
+    const bh = this.boardEl.offsetHeight || 400;
+    const cell = TILE_SIZE + 4;
+    let mx = 0, my = 0;
+    for (const x of this.tiles) { if (x.gx > mx) mx = x.gx; if (x.gy > my) my = x.gy; }
+    const tw = (mx + 1) * cell + 2 * SHIFT.x;
+    const th = (my + 1) * cell + 2 * SHIFT.y;
+    return {
+      x: Math.max(0, (bw - tw) / 2) + t.gx * cell + t.layer * SHIFT.x,
+      y: Math.max(0, (bh - th) / 2) + t.gy * cell + t.layer * SHIFT.y,
+    };
+  }
+
+  rect(t) {
+    const p = this.pos(t);
+    return { l: p.x, t: p.y, r: p.x + TILE_SIZE, b: p.y + TILE_SIZE };
+  }
+
+  overlap(a, b) { return !(a.r <= b.l || a.l >= b.r || a.b <= b.t || a.t >= b.b); }
+
+  blocked(tile) {
+    if (tile.removed) return false;
+    const ra = this.rect(tile);
+    for (const o of this.tiles)
+      if (!o.removed && o.id !== tile.id && o.layer > tile.layer && this.overlap(ra, this.rect(o)))
+        return true;
+    return false;
+  }
+
+  // ---- 事件委托 ----
+  onBoardClick(e) {
+    const el = e.target.closest('.tile');
+    if (!el || this.gameOver || this.locked) return;
+    const id = el.dataset.id;
+    if (!id) return;
+    const tile = this.tiles.find(t => t.id === id);
+    if (!tile || tile.removed || this.blocked(tile)) return;
+
+    // 保存撤销状态
+    this.undoStack.push({
+      slots: [...this.slots],
+      removed: this.tiles.map(t => t.removed),
+    });
+    if (this.undoStack.length > 20) this.undoStack.shift();
+
+    // 移入槽位
+    tile.removed = true;
+    this.slots.push(tile.type);
+
+    // 立即渲染
+    this.render();
+    this.renderSlots();
+    this.updateUI();
+
+    // 同步消除检测
+    this.locked = true;
+    this.matchAndCheck();
+  }
+
+  // ---- 同步消除（无setTimeout逻辑延迟） ----
+  matchAndCheck() {
+    // 统计槽位中每种图标的数量
+    const counts = {};
+    for (const s of this.slots) counts[s] = (counts[s] || 0) + 1;
+
+    // 找3连
+    for (const [type, cnt] of Object.entries(counts)) {
+      if (cnt >= 3) {
+        // 立刻从槽位移除3个
+        let r = 0;
+        this.slots = this.slots.filter(s => {
+          if (s === type && r < 3) { r++; return false; }
+          return true;
+        });
+
+        // 重新渲染槽位（已消除）
+        this.renderSlots();
+        this.updateUI();
+
+        // 继续检测连锁消除
+        this.matchAndCheck();
+        return;
+      }
+    }
+
+    // 没有消除 → 检查胜负
+    this.locked = false;
+
+    // 检查槽位满
+    if (this.slots.length >= SLOT_MAX) {
+      this.gameOver = true;
+      const rem = this.tiles.filter(t => !t.removed).length;
+      document.getElementById('loseText').textContent = `槽位已满！剩余 ${rem} 个方块 💪`;
+      this.overlayLose.classList.add('show');
+      return;
+    }
+
+    // 检查胜利
+    const boardRem = this.tiles.filter(t => !t.removed).length;
+    if (boardRem === 0 && this.slots.length === 0) {
+      this.gameOver = true;
+      document.getElementById('winText').textContent = `全部 ${this.tiles.length} 个方块已消除 🎉`;
+      this.overlayWin.classList.add('show');
+      return;
+    }
+
+    // 检查死局（棋盘空但槽位凑不出3）
+    if (boardRem === 0 && this.slots.length > 0) {
+      const sc = {};
+      for (const s of this.slots) sc[s] = (sc[s] || 0) + 1;
+      if (!Object.values(sc).some(c => c >= 3)) {
+        this.gameOver = true;
+        document.getElementById('loseText').textContent = '已无方块可消，下次注意策略 😅';
+        this.overlayLose.classList.add('show');
+        return;
+      }
+    }
+
+    this.render();
+    this.updateUI();
+  }
+
+  // ---- 渲染 ----
+  render() {
+    this.boardEl.innerHTML = '';
+    const sorted = [...this.tiles].sort((a, b) => a.layer - b.layer || a.gy - b.gy || a.gx - b.gx);
+    for (const tile of sorted) {
+      if (tile.removed) continue;
+      const p = this.pos(tile);
+      const el = document.createElement('div');
+      el.className = 'tile';
+      el.dataset.id = tile.id;
+      el.textContent = tile.type;
+      el.style.cssText = `left:${p.x}px;top:${p.y}px;width:${TILE_SIZE}px;height:${TILE_SIZE}px;z-index:${(tile.layer+1)*10}`;
+      el.classList.add(this.blocked(tile) ? 'blocked' : 'unblocked');
+      this.boardEl.appendChild(el);
+    }
+    this.remainEl.textContent = this.tiles.filter(t => !t.removed).length;
+  }
+
+  renderSlots() {
+    for (let i = 0; i < SLOT_MAX; i++) {
+      const el = this.slotEls[i];
+      el.textContent = this.slots[i] || '';
+      el.className = 'slot' + (this.slots[i] ? ' filled' : '');
+    }
+    this.slotBar.classList.toggle('danger', this.slots.length >= SLOT_MAX);
+  }
+
+  updateUI() {
+    document.getElementById('undoCount').textContent = 3 - this.undoN;
+    document.getElementById('remove3Count').textContent = 1 - this.remove3N;
+    document.getElementById('shuffleCount').textContent = 1 - this.shuffleN;
+    document.getElementById('btnUndo').disabled = this.undoN >= 3 || this.undoStack.length === 0;
+    document.getElementById('btnRemove3').disabled = this.remove3N >= 1 || this.slots.length === 0;
+    document.getElementById('btnShuffle').disabled = this.shuffleN >= 1;
+  }
+
+  // ---- 道具 ----
+  undo() {
+    if (this.gameOver || this.locked || this.undoN >= 3 || !this.undoStack.length) return;
+    const st = this.undoStack.pop();
+    this.slots = st.slots;
+    for (let i = 0; i < this.tiles.length; i++) this.tiles[i].removed = st.removed[i];
+    this.undoN++;
+    this.render();
+    this.renderSlots();
+    this.updateUI();
+  }
+
+  remove3() {
+    if (this.gameOver || this.locked || this.remove3N >= 1 || !this.slots.length) return;
+    const n = Math.min(3, this.slots.length);
+    this.slots.splice(this.slots.length - n, n);
+    this.remove3N++;
+    this.renderSlots();
+    this.updateUI();
+  }
+
+  shuffle() {
+    if (this.gameOver || this.locked || this.shuffleN >= 1) return;
+    const rem = this.tiles.filter(t => !t.removed);
+    if (!rem.length) return;
+    const types = rem.map(t => t.type);
+    for (let i = types.length - 1; i > 0; i--) {
+      const j = Math.random() * (i + 1) | 0;
+      [types[i], types[j]] = [types[j], types[i]];
+    }
+    rem.forEach((t, i) => t.type = types[i]);
+    this.shuffleN++;
+    this.render();
+    this.updateUI();
+  }
+
+  continueAd() {
+    this.slots.splice(0, Math.min(3, this.slots.length));
+    this.overlayLose.classList.remove('show');
+    this.gameOver = false;
+    this.renderSlots();
+    this.render();
+    this.updateUI();
+  }
+
+  restart() {
+    this.overlayWin.classList.remove('show');
+    this.overlayLose.classList.remove('show');
+    this.init();
+  }
+}
+
+// ---- 启动 ----
+const game = new Game();
+window.addEventListener('resize', () => { game.render(); game.renderSlots(); });
+</script>
+</body>
+</html>
